@@ -1,53 +1,69 @@
 
-import cv2       # OpenCV
-import time      # Delay
-import imutils   # Resize image
+import cv2
+import time
+import imutils
 
-cam = cv2.VideoCapture(1)  # Open camera
-time.sleep(1)              # Wait for camera
+cam = cv2.VideoCapture(0)
+time.sleep(2)
 
-firstFrame = None          # Store first frame
-area = 500                 # Minimum object area
+firstFrame = None
+area = 2000
+
+# Capture stable background
+for i in range(30):
+    ret, img = cam.read()
+
+    if ret:
+        img = imutils.resize(img, width=1000)
+        grayImg = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        firstFrame = cv2.GaussianBlur(grayImg, (21, 21), 0)
+
+print("Background captured!")
 
 while True:
-    _, img = cam.read()    # Read camera frame
-    text = "Normal"        # Default status
+    ret, img = cam.read()
 
-    img = imutils.resize(img, width=1000)  # Resize frame
-    grayImg = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)  # Convert to gray
-    gaussianImg = cv2.GaussianBlur(grayImg, (21, 21), 0)  # Remove noise
-
-    if firstFrame is None:
-        firstFrame = gaussianImg  # Save background frame
-        continue
-
-    imgDiff = cv2.absdiff(firstFrame, gaussianImg)  # Find frame difference
-
-    threshImg = cv2.threshold(imgDiff, 25, 255, cv2.THRESH_BINARY)[1]  # Detect changes
-    threshImg = cv2.dilate(threshImg, None, iterations=2)  # Fill gaps
-
-    cnts = cv2.findContours(threshImg.copy(), cv2.RETR_EXTERNAL,
-                            cv2.CHAIN_APPROX_SIMPLE)  # Find contours
-    cnts = imutils.grab_contours(cnts)  # Extract contours
-
-    for c in cnts:
-        if cv2.contourArea(c) < area:  # Ignore small areas
-            continue
-
-        (x, y, w, h) = cv2.boundingRect(c)  # Get object position
-        cv2.rectangle(img, (x, y), (x + w, y + h), (0, 255, 0), 2)  # Draw box
-        text = "Moving Object detected"  # Update status
-
-    print(text)  # Display status
-
-    cv2.putText(img, text, (10, 20),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)  # Add text
-
-    cv2.imshow("cameraFeed", img)  # Show camera feed
-
-    key = cv2.waitKey(1) & 0xFF  # Read keyboard input
-    if key == ord("q"):          # Press q to quit
+    if not ret:
+        print("Camera not detected!")
         break
 
-cam.release()              # Close camera
-cv2.destroyAllWindows()    # Close all windows
+    img = imutils.resize(img, width=1000)
+    grayImg = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    gaussianImg = cv2.GaussianBlur(grayImg, (21, 21), 0)
+
+    # Compare with background
+    imgDiff = cv2.absdiff(firstFrame, gaussianImg)
+
+    threshImg = cv2.threshold(imgDiff, 35, 255, cv2.THRESH_BINARY)[1]
+    threshImg = cv2.dilate(threshImg, None, iterations=2)
+
+    cnts = cv2.findContours(threshImg.copy(), cv2.RETR_EXTERNAL,
+                            cv2.CHAIN_APPROX_SIMPLE)
+    cnts = imutils.grab_contours(cnts)
+
+    text = "Normal"
+
+    for c in cnts:
+        if cv2.contourArea(c) < area:
+            continue
+
+        x, y, w, h = cv2.boundingRect(c)
+
+        cv2.rectangle(img, (x, y), (x+w, y+h), (0, 255, 0), 2)
+
+        text = "Moving Object Detected"
+
+    print(text)
+
+    cv2.putText(img, text, (10, 25),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+
+    cv2.imshow("Motion Detection", img)
+
+    key = cv2.waitKey(1) & 0xFF
+
+    if key == ord("q"):
+        break
+
+cam.release()
+cv2.destroyAllWindows()
