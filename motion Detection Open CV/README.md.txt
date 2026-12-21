@@ -23,3 +23,7 @@ A simple Python project that detects moving objects using OpenCV.
 2. Run the program:
    python main.py
 
+## Project Demo
+
+![Motion Detection](motion-detection.png)
+
